@@ -96,6 +96,7 @@ Listening to real signals showed us a few things that our test signals had misse
 - Stations with a clock that is off are found up to 8 seconds late. Before, the limit was 5.
 - When a strong signal makes the receiver turn its gain down, the decoder follows. This gives more decodes on busy bands.
 - Signal reports are now right for strong and fading signals too. They used to read 1 to 3 dB low.
+- A narrow receiver filter, such as a 250 Hz CW filter, no longer upsets the noise measurement. Reports used to read 4 dB high with one, and stations near the edge of a narrower filter could be far off.
 
 ## Thanks
 

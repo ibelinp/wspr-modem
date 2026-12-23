@@ -102,11 +102,17 @@ fn noise(z: &[C], planner: &mut FftPlanner<f32>) -> (Vec<f32>, Vec<f32>) {
     for _ in 0..3 {
         let mean: Vec<f32> = (0..p[0].len()).map(|k| live.iter().map(|&b| p[b][k] / by_time[b]).sum::<f32>() / live.len().max(1) as f32).collect();
         // signals only add, so the noise is what the quieter tones show. An average of many noise powers varies little: 2 to 3% low at this point
-        by_freq = (0..mean.len()).map(|k| part(&mut mean[k.saturating_sub(30)..(k + 31).min(mean.len())].to_vec(), 0.35) * 1.025).map(|v| v.max(1e-12)).collect();
+        let floor = |lo: usize, hi: usize| -> Vec<f32> { (0..mean.len()).map(|k| { let k = k.clamp(lo, hi - 1); (part(&mut mean[k.saturating_sub(30).max(lo)..(k + 31).min(hi)].to_vec(), 0.35) * 1.025).max(1e-12) }).collect() };
+        by_freq = floor(0, mean.len());
+        // A narrow filter in the receiver leaves nothing at the sides. That is not quiet noise, so only what the filter lets through counts
+        let least = by_freq.iter().copied().fold(0.0, f32::max) / 100.0;
+        let open = |k: &usize| mean[*k..*k + 5].iter().all(|v| *v > least);
+        let (lo, hi) = ((0..mean.len() - 4).find(open).unwrap_or(0), (0..mean.len() - 4).rev().find(open).map_or(mean.len(), |k| k + 5));
+        if hi - lo < mean.len() { by_freq = floor(lo, hi) }
         // The noise goes up with static, and down when the receiver's gain control reacts to something strong. Only tones without a signal
         // tell. Single powers are spread exponentially, 35% of them lie below 0.431 times the mean
-        let mut free: Vec<usize> = (0..mean.len()).filter(|&k| mean[k] < 1.35 * by_freq[k]).collect();
-        if free.len() < 20 { free = (0..mean.len()).collect() }
+        let mut free: Vec<usize> = (lo..hi).filter(|&k| mean[k] < 1.35 * by_freq[k]).collect();
+        if free.len() < 20 { free = (lo..hi).collect() }
         by_time = p.iter().map(|row| { let mut r: Vec<f32> = free.iter().map(|&k| row[k] / by_freq[k]).collect(); let g = part(&mut r, 0.35) / 0.431; if g > 1.3 || (0.01..0.77).contains(&g) { g } else { 1.0 } }).collect();
     }
     (by_time, by_freq)

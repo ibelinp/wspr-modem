@@ -32,3 +32,23 @@ fn fast_fading_and_a_crowd() {
     assert_eq!(run(8, -20.0, 1.0), 8);
     assert!(run(40, -12.0, 0.1) >= 36);                             // 4.75 Hz apart, each 6 Hz wide
 }
+
+/// A narrow filter in the receiver, wide enough for the signals: they are all found, and the reports stay right.
+#[test]
+fn narrow_receiver_filters() {
+    use rustfft::{num_complex::Complex32 as C, FftPlanner};
+    let mut r = Random::new(50);
+    let s: Vec<Signal> = [1465.0, 1500.0, 1535.0].iter().map(|&f| Signal { bits: message(&mut r), snr_db: -18.0, freq_hz: f, dt: 0.3, drift_hz_min: 0.0, spread_hz: 0.0 }).collect();
+    let x = audio(&s, &mut r);
+    let n = x.len();
+    let mut planner = FftPlanner::new();
+    for (low, high) in [(0, 6000), (1375, 1625), (1400, 1650), (1300, 1550), (1450, 1550)] {
+        let mut y: Vec<C> = x.iter().map(|&v| C::new(v, 0.0)).collect();
+        planner.plan_fft_forward(n).process(&mut y);
+        for (k, v) in y.iter_mut().enumerate() { let f = k.min(n - k) / 120; if f < low || f > high { *v = C::new(0.0, 0.0) } }
+        planner.plan_fft_inverse(n).process(&mut y);
+        let got = decode(&y.iter().map(|v| (v.re / n as f32).round()).collect::<Vec<_>>(), &Config::default(), &Heard::default());
+        assert_eq!(got.len(), s.len(), "{low} to {high} Hz: {got:?}");
+        for s in &s { let g = got.iter().find(|g| g.bits == s.bits).unwrap(); assert!((g.snr_db as f64 - s.snr_db).abs() < 1.5, "{low} to {high} Hz: {g:?}") }
+    }
+}

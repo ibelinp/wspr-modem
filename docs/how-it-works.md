@@ -5,7 +5,7 @@ The other half is the message, with extra bits that repair errors.
 
 1. **Search.** The decoder looks for the fixed pattern at every frequency, at every start time up to 8 seconds late, and with every steady drift up to 4 Hz a minute.
 2. **Measure the noise.** It does this for every moment and every part of the band, using only the places where nobody is sending. If your receiver turns its gain down because of
-   a strong signal nearby, the decoder follows.
+   a strong signal nearby, the decoder follows. What a narrow filter has cut away is left out.
 3. **Listen to several tones together.** The phase of a steady signal runs on from one tone to the next, so 6 tones judged together tell more than 6 judged alone.
 4. **Allow for fading.** A signal that arrives over many paths changes in strength and phase, sometimes within one tone. The decoder cuts every tone into 4 pieces and
    combines them in the best way for a steady signal and for fading of 0.2, 0.5, 1.2 and 3 Hz.
