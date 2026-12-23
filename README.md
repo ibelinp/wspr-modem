@@ -1,114 +1,96 @@
-# wspr-modem
+![wspr-modem, an open WSPR decoder and encoder: a waterfall of 30 WSPR stations sharing 200 Hz, as received on the bench](docs/banner.png)
 
-An independent WSPR modem in Rust, under the MIT license. It decodes, and it makes the signal to transmit.
+**A WSPR receiver and transmitter you can build into anything.** `wspr-modem` turns two minutes of receiver audio into a list of stations, and turns your
+callsign into the tones to transmit. One small program with a library inside, written in Rust, under the MIT license.
 
-Nearly every WSPR decoder is the original one by Joe Taylor K1JT and Steve Franke K9AN, or built from its code, which is under the GPL. That
-is a fine decoder. This one was written from scratch, from published descriptions of the signal, so that it can also be used where the GPL does not fit.
-It takes a different way to the same goal.
+- **Weak signals.** Decodes 96% of steady signals at -30 dB, and 84% at -31 dB.
+- **Drifting transmitters.** Follows an even drift of up to 4 Hz a minute, as from a simple crystal oscillator.
+- **Crowded bands.** Takes out each station it decodes and looks for weaker ones underneath.
+- **Fading paths.** Has separate ways of listening for steady, slowly fading and fast fading signals.
+- **Transmit.** Gives you the 162 tones, ready for a Si5351 or any clock chip.
+- **Quick.** Half a second for a two-minute recording with a few signals on an 18-core Mac.
 
-**It has not been tried on recordings off the air yet.** So far it was tested with computed signals, and with the same kind of signals sent by cable
-from a signal generator to a shortwave receiver.
+## Results
 
-## Use it
+![Share of messages decoded against signal level, for wspr-modem and wsprd, on steady, drifting and fast fading signals](docs/results.png)
+
+200 simulated signals for each point, the same recordings for both. `wsprd` is the decoder in WSJT-X 2.7.0, at its normal settings. The fast fading signals drift as well.
+`wspr-modem` gave no wrong message in these 5,200 signals, `wsprd` gave 3.
+
+- On **drifting** signals `wspr-modem` hears about 1.5 dB deeper. At -31 dB it decodes 85%, `wsprd` 20%.
+- On **steady** signals it is about half a dB deeper.
+- On **fast fading** the two are about even.
+
+### Over a real receiver
+
+We sent 620 stations at once from a signal generator, by cable, into an Icom IC-R8600. Noise, drift and fading were part of the signal.
+
+| | wspr-modem | wsprd |
+|---|---|---|
+| Stations decoded, of 620 | **563** | 418 |
+| Wrong messages | 0 | 1 |
+
+The picture at the top is from that recording. It shows the best of its ten crowded channels, with all 30 stations decoded. Over all ten it was 92%.
+
+**Not proven yet:** it has not been tried on recordings off the air. That is the next step, and results may come out differently there.
+
+[All results](docs/results.md)
+
+## Get started
+
+You need [Rust](https://rustup.rs).
 
     cargo build --release
 
-    wspr-modem recording.wav                       two minutes, starting at an even minute
-    some-audio-source | wspr-modem -               live, 12000 Hz, 16 bits, mono
-    wspr-modem --send out.wav "K1ABC FN42 37"      the sound to transmit, two minutes long
-    wspr-modem --tones "K1ABC FN42 37"             the 162 tones, for a clock chip such as the Si5351
+The program is then in `target/release`.
+
+### Receive
+
+    wspr-modem recording.wav                 two minutes, starting at an even minute
+    some-audio-source | wspr-modem -         live: 12000 Hz, 16 bits, mono
+
+It prints a line for each station:
 
     recording.wav   -25   0.3  1480.0  0.0  <PJ4/K1ABC> FK52UD 37
 
-The columns are the time or file, signal to noise in dB, seconds late, audio frequency, drift in Hz a minute, and the message. `--json`
-gives the same for programs, and the Doppler spread of the path as well, to the nearest of 0, 0.2, 0.5, 1.2 and 3 Hz. All three kinds of WSPR messages are decoded, with prefixes, suffixes and 6-character locators.
+That is the file or time, signal to noise in dB, seconds late, audio frequency in Hz, drift in Hz a minute, and the message. `--json` gives the same for
+other programs, with the Doppler spread of the path. Prefixes, suffixes and 6-character locators all work.
 
-As a library: `wspr::decode::decode(&audio, &Config::default(), &heard)`.
+Stations repeat the same message for hours, so a message heard in the last 24 hours needs less evidence to be believed again. That gains
+about 1.5 dB. Use `--no-memory` if every reception has to stand on its own. All results on this page were made with `--no-memory`.
 
-## How well it works
+### Transmit
 
-Signal to noise is in 2500 Hz, as always with WSPR. 160 signals for each number, with random callsigns, times, frequencies and drifts.
-The receiver is told nothing.
+    wspr-modem --tones "K1ABC FN42 37"
 
-| Path | Decoded |
-|---|---|
-| Steady | 99% at -29 dB, 96% at -30, 77% at -31, 45% at -32, 6% at -33 |
-| Steady, message heard before | 91% at -32 dB, 68% at -33, 35% at -34 |
-| Slow fading, 0.2 Hz spread | 100% at -26 dB, 94% at -28, 49% at -30 |
-| Fast fading, 1 Hz spread | 96% at -23 dB, 90% at -25, 53% at -27 |
+    3 3 0 0 2 0 0 0 1 0 2 0 1 3 1 2 2 2 1 0 0 3 2 3 1 3 3
+    2 2 0 2 0 0 0 3 2 0 1 2 3 2 2 0 0 2 2 3 2 1 1 0 2 3 3
+    2 1 0 2 2 1 3 2 1 2 2 2 0 3 3 0 3 0 3 0 1 2 1 0 2 1 2
+    0 3 2 1 3 2 0 0 3 3 2 3 0 3 2 2 0 3 0 2 0 2 0 1 0 2 3
+    0 2 1 1 1 2 3 3 0 2 3 1 2 1 2 2 2 1 3 3 2 0 0 0 0 1 0
+    3 2 0 1 3 2 2 2 2 2 0 2 3 3 2 3 2 3 3 2 0 0 3 1 2 2 2
 
-No wrong message in these 2,240 signals.
+Send these one after the other, starting one second after an even minute. Each number is one tone:
 
-### Next to the original decoder
+- **Frequency:** your base frequency + number x 1.4648 Hz
+- **Length of a tone:** 0.6827 seconds, so all 162 take 110.6 seconds
 
-`wsprd` from WSJT-X 2.7.0, run as a finished program at its normal settings on the same simulated recordings. 160 signals for each line, more
-in the crowded ones. Neither decoder could use messages from earlier recordings.
+A clock chip and a low-pass filter are enough, no mixer or linear amplifier. With an SSB radio, `wspr-modem --send out.wav "K1ABC FN42 37"` makes the audio instead.
 
-| Recording | wspr-modem | wsprd |
-|---|---|---|
-| Steady, no drift, -30 dB | 95% | 96% |
-| Steady, no drift, -31 dB | 84% | 66% |
-| Steady, drift up to 1 Hz a minute, -30 dB | 96% | 59% |
-| Steady, drift up to 1 Hz a minute, -31 dB | 87% | 19% |
-| Slow fading, 0.2 Hz, -28 dB | 92% | 67% |
-| Fast fading, 1 Hz, -23 dB | 96% | 98% |
-| Fast fading, 1 Hz, -25 dB | 82% | 87% |
-| 30 signals, steady | 96% | 81% |
-| 30 signals, slight fading, 0.1 Hz | 89% | 76% |
-| 60 signals, steady | 82% | 57% |
+### In your own program
 
-With 160 signals a line is good to a few percent. So this decoder is ahead on signals that are very weak, drift or share the band with many others, and `wsprd`
-is about even, or slightly ahead, when the signal fades fast. The deeper mode of `wsprd` (`-d -o 4`) gains up to 10 points in a crowd, and little elsewhere.
-Recordings off the air may come out differently.
+```rust
+use wspr::decode::{decode, Config, Heard};
 
-A crowded band, with signals from -30 to 0 dB at random places in the 200 Hz, by level from the weakest fifth to the strongest:
+// two minutes of audio, 12000 samples a second
+let spots = decode(&audio, &Config::default(), &Heard::default());
+```
 
-| Signals | Decoded |
-|---|---|
-| 30, steady | 77%, 97%, 100%, 100%, 100% |
-| 30, slight fading, 0.1 Hz | 67%, 96%, 98%, 97%, 99% |
-| 60, steady | 33%, 75%, 97%, 100%, 100% |
+## Why another one
 
-A hundred windows of pure noise gave no message either.
-
-### Through a generator and a receiver
-
-620 stations in 50 channels, sent at 14.1 MHz by an R&S SMCV100B through an attenuator into an Icom IC-R8600, all in one two-minute transmission.
-Noise and fading were part of the file.
-
-| Stations | wspr-modem | wsprd |
-|---|---|---|
-| 80, steady with drift, -30 dB | 95% | 56% |
-| 80, steady with drift, -31 dB | 76% | 19% |
-| 80, slow fading, 0.2 Hz, -28 dB | 91% | 65% |
-| 80, fast fading, 1 Hz, -25 dB | 86% | 84% |
-| 300, 30 to a channel, slight fading, -30 to 0 dB | 92% | 79% |
-
-Neither gave a wrong message. Decoded straight from the file, without the instruments, `wspr-modem` got 92% of all 620 instead of 90%.
-
-Two minutes of audio with a few signals take half a second on an 18-core Mac, or about 2 seconds of work for a single core. A crowded band takes longer.
-
-The programs in `examples` repeat all of this: `sensitivity`, `crowd`, `calibrate` and `changed`. `make_set` writes recordings for trying other decoders.
-
-## How it works
-
-1. **Search.** Half of every WSPR signal is a known pattern. The decoder looks for it at every start time and frequency, and with every even drift up to 4 Hz a minute.
-2. **Listen to several symbols at once.** The phase of a steady signal carries on from one symbol to the next. Judging 6 together gets more
-   out of it than one at a time.
-3. **Expect fading.** A signal that comes over many paths changes in strength and phase, sometimes within one symbol. Every symbol is cut into
-   4 pieces, and the pieces are combined in the best way for fading of 0.2, 0.5, 1.2 and 3 Hz. The decoder tries these and the steady signal.
-4. **Know the neighbors.** The known pattern also says which two of the four tones must be empty in every symbol. If something is there, another station
-   is on the same frequency, and the decoder trusts what it hears less.
-5. **Find the message.** It builds up the message bit by bit and keeps the best 1500 beginnings, once from the front and once from the back.
-6. **Is it right?** WSPR has no checksum, so a decoder can always come up with some message. This one works out the odds. It adds up the evidence from
-   every symbol and holds it against the number of messages there could be. It takes a message only if the odds are better than 4000 to 1.
-7. **Take it out and look again.** A decoded signal is subtracted, which uncovers weaker ones below it.
-
-**Messages heard before.** Stations send the same message for hours. If a message was already heard in the last 24 hours, less evidence is needed to believe it again.
-The gain is about 1.5 dB. If a station changes its power or locator, the decoder must not claim the old message, and in tests it never did.
-For propagation studies you may want every reception to stand on its own. `--no-memory` does that.
-
-Signal reports are accurate to a few tenths of a dB on a steady path. With fast fading they read 1 to 2 dB low.
+Nearly every WSPR decoder is the original by Joe Taylor K1JT and Steve Franke K9AN, or built from its code. It is a fine decoder, and its license is the GPL.
+This one was written from published descriptions of the signal, without using GPL source code, so it also fits where the GPL does not. It takes a different way to the same goal:
+[how the decoder works](docs/how-it-works.md).
 
 ## Where the facts come from
 
@@ -121,8 +103,12 @@ Signal reports are accurate to a few tenths of a dB on a steady path. With fast 
 No GPL source code was used. The number ranges for prefixes and suffixes are not in these documents and follow general knowledge of the protocol.
 They were checked the other way round: `wsprd` from WSJT-X reads the signals made here correctly, with prefixes, suffixes and hashed callsigns.
 
-## Not done yet
+## Next
 
 - Recordings off the air
-- Drift that curves, as when an oscillator warms up. Trying it for every signal cost more than it gained
-- Reporting to WSPRnet
+- Reports to WSPRnet
+- Drift that curves, as when an oscillator warms up
+
+## License
+
+MIT, see [LICENSE](LICENSE).
