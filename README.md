@@ -5,10 +5,10 @@ callsign into the tones to transmit. One small program with a library inside, wr
 
 - **Weak signals.** Decodes 96% of steady signals at -30 dB, and 84% at -31 dB.
 - **Drifting transmitters.** Follows an even drift of up to 4 Hz a minute, as from a simple crystal oscillator.
-- **Crowded bands.** Takes out each station it decodes and looks for weaker ones underneath.
+- **Crowded bands.** Takes out each station it decodes and looks for weaker ones underneath, even on the same frequency.
 - **Fading paths.** Has separate ways of listening for steady, slowly fading and fast fading signals.
 - **Transmit.** Gives you the 162 tones, ready for a Si5351 or any clock chip.
-- **Quick.** Half a second for a two-minute recording with a few signals on an 18-core Mac.
+- **Quick.** Under a second for two minutes of a busy band on an 18-core Mac.
 
 ## Results
 
@@ -21,18 +21,32 @@ callsign into the tones to transmit. One small program with a library inside, wr
 - On **steady** signals it is about half a dB deeper.
 - On **fast fading** the two are about even.
 
-### Over a real receiver
+### Off the air
 
-We sent 620 stations at once from a signal generator, by cable, into an Icom IC-R8600. Noise, drift and fading were part of the signal.
+![Two minutes of the 40 m WSPR band with the callsigns of the 12 stations decoded](docs/off-air.png)
+
+One evening in December 2026 with an Icom IC-7300MK2, half an hour on each band:
+
+| Messages decoded | wspr-modem | wsprd |
+|---|---|---|
+| 40 m, busy | **142** | 128 |
+| 20 m, nearly closed | 39 | 38 |
+
+On 40 m `wspr-modem` found 18 messages that `wsprd` missed, and `wsprd` found 4 that `wspr-modem` missed. Off the air nobody has the true list. Half of
+the 18 were heard again in other recordings, the rest only once.
+
+In the picture, three stations are on top of each other at 1502 Hz. All three are decoded.
+
+### By cable
+
+A signal generator sent 620 stations at once into an Icom IC-R8600, with noise, drift and fading. Here the true list is known.
 
 | | wspr-modem | wsprd |
 |---|---|---|
-| Stations decoded, of 620 | **563** | 418 |
+| Stations decoded, of 620 | **569** | 418 |
 | Wrong messages | 0 | 1 |
 
-The picture at the top is from that recording. It shows the best of its ten crowded channels, with all 30 stations decoded. Over all ten it was 92%.
-
-**Not proven yet:** it has not been tried on recordings off the air. That is the next step, and results may come out differently there.
+The picture at the top is from that recording. It shows the best of its ten crowded channels, with all 30 stations decoded. Over all ten it was 93%.
 
 [All results](docs/results.md)
 
@@ -105,7 +119,7 @@ They were checked the other way round: `wsprd` from WSJT-X reads the signals mad
 
 ## Next
 
-- Recordings off the air
+- More recordings off the air, on other bands and at other places
 - Reports to WSPRnet
 - Drift that curves, as when an oscillator warms up
 
