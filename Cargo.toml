@@ -1,0 +1,15 @@
+[package]
+name = "wspr-modem"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Independent WSPR decoder and encoder"
+
+[lib]
+name = "wspr"
+
+[dependencies]
+rustfft = "6"
+
+[profile.release]
+opt-level = 3
