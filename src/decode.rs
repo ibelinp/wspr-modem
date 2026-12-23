@@ -98,11 +98,17 @@ fn noise(z: &[C], planner: &mut FftPlanner<f32>) -> (Vec<f32>, Vec<f32>) {
         for (k, v) in row.iter_mut().enumerate() { *v = x[(k as isize - half).rem_euclid(LEN as isize) as usize].norm_sqr() / LEN as f32 }
     }
     let live: Vec<usize> = (0..blocks).filter(|&b| p[b].iter().sum::<f32>() > 0.0).collect();
-    let mean: Vec<f32> = (0..p[0].len()).map(|k| live.iter().map(|&b| p[b][k]).sum::<f32>() / live.len().max(1) as f32).collect();
-    // signals only add, so the noise is what the quieter tones show. An average of many noise powers varies little: 2 to 3% low at this point
-    let by_freq: Vec<f32> = (0..mean.len()).map(|k| part(&mut mean[k.saturating_sub(30)..(k + 31).min(mean.len())].to_vec(), 0.35) * 1.025).map(|v| v.max(1e-12)).collect();
-    // single powers are spread exponentially, 35% of them lie below 0.431 times the mean
-    let by_time = p.iter().map(|row| { let mut r: Vec<f32> = row.iter().zip(&by_freq).map(|(a, b)| a / b).collect(); let g = part(&mut r, 0.35) / 0.431; if g > 1.3 { g } else { 1.0 } }).collect();
+    let (mut by_time, mut by_freq) = (vec![1f32; blocks], vec![]);
+    for _ in 0..3 {
+        let mean: Vec<f32> = (0..p[0].len()).map(|k| live.iter().map(|&b| p[b][k] / by_time[b]).sum::<f32>() / live.len().max(1) as f32).collect();
+        // signals only add, so the noise is what the quieter tones show. An average of many noise powers varies little: 2 to 3% low at this point
+        by_freq = (0..mean.len()).map(|k| part(&mut mean[k.saturating_sub(30)..(k + 31).min(mean.len())].to_vec(), 0.35) * 1.025).map(|v| v.max(1e-12)).collect();
+        // The noise goes up with static, and down when the receiver's gain control reacts to something strong. Only tones without a signal
+        // tell. Single powers are spread exponentially, 35% of them lie below 0.431 times the mean
+        let mut free: Vec<usize> = (0..mean.len()).filter(|&k| mean[k] < 1.35 * by_freq[k]).collect();
+        if free.len() < 20 { free = (0..mean.len()).collect() }
+        by_time = p.iter().map(|row| { let mut r: Vec<f32> = free.iter().map(|&k| row[k] / by_freq[k]).collect(); let g = part(&mut r, 0.35) / 0.431; if g > 1.3 || (0.01..0.77).contains(&g) { g } else { 1.0 } }).collect();
+    }
     (by_time, by_freq)
 }
 impl Window {
@@ -134,7 +140,7 @@ impl Window {
                 for (v, x) in v.iter_mut().zip(x.chunks(LEN / PARTS)) { let mut s = C::zero(); for x in x { s += x * w; w *= step } *v = s * scale }
             }
             let g = self.gain(at as f32 + LEN as f32 / 2.0);
-            if g > 1.0 { let g = 1.0 / g.sqrt(); for v in row.iter_mut().flatten() { *v *= g } }
+            if g != 1.0 { let g = 1.0 / g.sqrt(); for v in row.iter_mut().flatten() { *v *= g } }
         }
         t
     }
@@ -242,6 +248,12 @@ impl Way {
     fn groups(&self, t: &Table, x: &Pieces, a: &[f32; SYMBOLS], each: impl FnMut(usize, &[f32])) { match self { Way::Steady(n) => groups(t, a, *n, each), Way::Fading(f) => f.groups(x, a, each) } }
 }
 
+/// How much of its power a signal keeps within one tone when the path spreads it by so many Hz.
+fn kept(spread: f32) -> f32 {
+    let piece = (LEN / PARTS) as f32 / FS;
+    (0..PARTS * PARTS).map(|i| (-0.5 * (PI * spread * ((i / PARTS) as f32 - (i % PARTS) as f32) * piece).powi(2)).exp()).sum::<f32>() / (PARTS * PARTS) as f32
+}
+
 /// How well the sync bits fit, whatever the data.
 fn fit(t: &Table, a: f32, n: usize) -> f32 {
     let mut s = 0.0;
@@ -339,6 +351,8 @@ fn try_from(w: &Window, mut p: Place, cfg: &Config, known: &[Known], ways: &[Way
             done |= offer(k.bits, k.message.clone(), &k.tone, odds);
         }
         for bits in fec::decode(&llr, cfg.width, 4) {
+            // What a strong neighbor leaves behind can fit a callsign of only zeros, 000AAA. Others that start with digits are real: balloons send them as telemetry
+            if bits >> 22 == 0 { continue }
             let Some(message) = Message::unpack(bits) else { continue };
             let tone = tones(bits);
             let odds = sum(&ev, n, &tone) + prior(&message) - TRIES;
@@ -376,7 +390,7 @@ fn search(w: &Window, cfg: &Config, planner: &mut FftPlanner<f32>) -> Vec<Place>
         }
         for k in 0..width { d[t * width + k] = add(like[k + FINE], like[k + 3 * FINE]) - add(like[k], like[k + 2 * FINE]) }
     }
-    let starts = (frames - (SYMBOLS - 1) * LEN / HOP).min((PAD + (6.0 * FS) as usize) / HOP);
+    let starts = (frames - (SYMBOLS - 1) * LEN / HOP).min((PAD + (9.0 * FS) as usize) / HOP);     // 8 seconds late at most
     let signs: Vec<f32> = (0..SYMBOLS).map(|k| 2.0 * sync(k) as f32 - 1.0).collect();
     let drifts = -20..=20;                                      // half steps between the middle and the end: 4 Hz a minute at most
     let shifts: Vec<Vec<isize>> = drifts.clone().map(|q| (0..SYMBOLS).map(|k| (q as f32 / 2.0 * (k as f32 - 80.5) / 80.5).round() as isize).collect()).collect();
@@ -456,9 +470,10 @@ pub fn decode(audio: &[f32], cfg: &Config, heard: &Heard) -> Vec<Spot> {
         let before = all.len();
         for f in found {
             if all.iter().any(|s| s.bits == f.bits) { continue }
+            let power = f.power.max(0.05) * w.floor(f.place.freq) / kept(f.spread);
             subtract(&mut w.z, &f);
             all.push(Spot {
-                bits: f.bits, snr_db: 10.0 * (f.power.max(0.05) / (LEN as f32 / FS * 2500.0)).log10(), dt: (f.place.start - PAD as f32) / FS - 1.0,
+                bits: f.bits, snr_db: power, dt: (f.place.start - PAD as f32) / FS - 1.0,
                 freq_hz: CENTER as f32 + f.place.freq, drift_hz_min: f.place.drift * 60.0, spread_hz: f.spread, odds: f.odds, message: f.message,
             });
         }
@@ -466,6 +481,8 @@ pub fn decode(audio: &[f32], cfg: &Config, heard: &Heard) -> Vec<Spot> {
         let z = std::mem::take(&mut w.z);
         w = Window::new(z, &mut planner);
     }
+    // only now that all signals are out, the noise can be measured well
+    for s in &mut all { s.snr_db = 10.0 * (s.snr_db / w.floor(s.freq_hz - CENTER as f32) / (LEN as f32 / FS * 2500.0)).log10() }
     all.sort_by(|a, b| b.snr_db.total_cmp(&a.snr_db));
     all
 }

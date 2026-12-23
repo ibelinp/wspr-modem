@@ -1,82 +1,82 @@
-# Results in detail
+# Results
 
-Signal to noise is in 2500 Hz, as always with WSPR. 160 signals for each number, with random callsigns, times, frequencies and drifts.
-The receiver is told nothing.
+These are all the measurements behind the front page, made with the current version. Signal to noise is in 2500 Hz, as usual for WSPR. `wsprd` is the decoder from WSJT-X 2.7.0 at its normal
+settings. Both decoders got the same recordings, and neither could use messages from earlier ones.
 
-| Path | Decoded |
-|---|---|
-| Steady | 99% at -29 dB, 96% at -30, 77% at -31, 45% at -32, 6% at -33 |
-| Steady, message heard before | 91% at -32 dB, 68% at -33, 35% at -34 |
-| Slow fading, 0.2 Hz spread | 100% at -26 dB, 94% at -28, 49% at -30 |
-| Fast fading, 1 Hz spread | 99% at -23 dB, 91% at -25, 54% at -27 |
+## On the air
 
-No wrong message in these 2,240 signals.
+Icom IC-7300MK2 in USB with a 2.8 kHz filter, 23 December 2026 UTC, 15 recordings of two minutes on each band.
 
-## Next to the original decoder
+| Band | Time, UTC | wspr-modem | wsprd | Found only by wspr-modem | Found only by wsprd |
+|---|---|---|---|---|---|
+| 40 m | 01:28 to 01:58 | 144 | 128 | 18 | 2 |
+| 20 m | 02:00 to 02:30 | 40 | 38 | 2 | 0 |
 
-`wsprd` from WSJT-X 2.7.0, run as a finished program at its normal settings on the same simulated recordings. 160 signals for each line, more
-in the crowded ones. Neither decoder could use messages from earlier recordings.
+The deeper mode of `wsprd` (`-d -o 4`) decoded 130 and 37.
 
-| Recording | wspr-modem | wsprd |
-|---|---|---|
-| Steady, no drift, -30 dB | 95% | 96% |
-| Steady, no drift, -31 dB | 84% | 66% |
-| Steady, drift up to 1 Hz a minute, -30 dB | 96% | 59% |
-| Steady, drift up to 1 Hz a minute, -31 dB | 87% | 19% |
-| Slow fading, 0.2 Hz, -28 dB | 92% | 67% |
-| Fast fading, 1 Hz, -23 dB | 98% | 98% |
-| Fast fading, 1 Hz, -25 dB | 84% | 87% |
-| 30 signals, steady | 96% | 81% |
-| 30 signals, slight fading, 0.1 Hz | 91% | 76% |
-| 60 signals, steady | 83% | 57% |
-| 3 signals within 4 Hz, starting together, steady | 95% | 78% |
-| 3 signals within 4 Hz, starting together, fading of 0.15 Hz | 79% | 57% |
+Of the 18 messages that only `wspr-modem` found on 40 m, 10 were heard again in another recording and 8 were heard once. We used these recordings to find and repair faults in
+`wspr-modem`, so a fresh set would be a fairer test. That is planned.
 
-With 160 signals a line is good to a few percent. So this decoder is ahead on signals that are very weak, drift or share the band with many others, and `wsprd`
-is about even, or slightly ahead, when the signal fades fast. The deeper mode of `wsprd` (`-d -o 4`) gains up to 10 points in a crowd, and little elsewhere.
+The signal reports of the two agree on average to within half a dB. Single stations differ by about 1 dB.
 
-A crowded band, with signals from -30 to 0 dB at random places in the 200 Hz, by level from the weakest fifth to the strongest:
+## From a signal generator
 
-| Signals | Decoded |
-|---|---|
-| 30, steady | 86%, 96%, 100%, 100%, 100% |
-| 30, slight fading, 0.1 Hz | 70%, 96%, 99%, 98%, 100% |
-| 60, steady | 42%, 77%, 97%, 100%, 100% |
-
-A hundred windows of pure noise gave no message either.
-
-## Through a generator and a receiver
-
-620 stations in 50 channels, sent at 14.1 MHz by an R&S SMCV100B through an attenuator into an Icom IC-R8600, all in one two-minute transmission.
-Noise and fading were part of the file.
+An R&S SMCV100B sent 620 stations at 14.1 MHz through an attenuator into an Icom IC-R8600, in 50 channels and in one two-minute transmission. The noise and the
+fading were part of the signal, and both instruments ran on the same 10 MHz reference.
 
 | Stations | wspr-modem | wsprd |
 |---|---|---|
-| 80, steady with drift, -30 dB | 95% | 54% |
-| 80, steady with drift, -31 dB | 88% | 16% |
-| 80, slow fading, 0.2 Hz, -28 dB | 94% | 66% |
-| 80, fast fading, 1 Hz, -25 dB | 88% | 88% |
-| 300, 30 to a channel, slight fading, -30 to 0 dB | 93% | 78% |
+| 80 steady with drift, -30 dB | 98% | 54% |
+| 80 steady with drift, -31 dB | 85% | 16% |
+| 80 with slow fading, 0.2 Hz, -28 dB | 94% | 66% |
+| 80 with fast fading, 1 Hz, -25 dB | 89% | 88% |
+| 300 with slight fading, 30 in each channel, -30 to 0 dB | 94% | 78% |
+| All 620 | 573 stations | 418 stations |
 | Wrong messages | 0 | 1 |
 
-`wspr-modem` got 569 of the 620, or 92%. Both instruments ran on one 10 MHz reference. With each on its own, an earlier version lost 12 points in the
--31 dB group: the weakest signals need a steady frequency.
+## Simulated signals
 
-## Off the air
+Callsigns, times, frequencies and drifts are random. Each line has 160 signals or more, which makes it good to a few percent.
 
-Icom IC-7300MK2, USB, 2.8 kHz filter, on 23 December 2026 UTC. Both decoders got the same recordings and could not use messages from earlier ones.
+| Recording | wspr-modem | wsprd |
+|---|---|---|
+| Steady, no drift, -30 dB | 96% | 96% |
+| Steady, no drift, -31 dB | 84% | 66% |
+| Drift up to 1 Hz a minute, -30 dB | 96% | 59% |
+| Drift up to 1 Hz a minute, -31 dB | 86% | 19% |
+| Slow fading, 0.2 Hz, -28 dB | 91% | 67% |
+| Fast fading, 1 Hz, -23 dB | 98% | 98% |
+| Fast fading, 1 Hz, -25 dB | 86% | 87% |
+| 30 signals, steady | 96% | 81% |
+| 30 signals, slight fading, 0.1 Hz | 90% | 76% |
+| 60 signals, steady | 83% | 57% |
+| 3 signals within 4 Hz that start together, steady | 95% | 78% |
+| 3 signals within 4 Hz that start together, fading of 0.15 Hz | 79% | 57% |
 
-| Band | Time, UTC | Recordings | wspr-modem | wsprd | wsprd `-d -o 4` | Only wspr-modem | Only wsprd |
-|---|---|---|---|---|---|---|---|
-| 40 m | 01:28 to 01:58 | 15 | 142 | 128 | 130 | 18 | 4 |
-| 20 m | 02:00 to 02:30 | 15 | 39 | 38 | 37 | 2 | 1 |
+How `wspr-modem` does as the signal gets weaker, with drift up to 1 Hz a minute:
 
-The last two columns compare with the normal mode of `wsprd`. The first of these recordings also showed a fault, which was then repaired: stations on one frequency that start together were lost.
-So the first 40 m recordings are not a fully independent test. The 20 m recordings were made after the repair.
+| Path | Decoded |
+|---|---|
+| Steady | 99% at -29 dB, 96% at -30, 76% at -31, 44% at -32, 7% at -33 |
+| Steady, message heard before | 91% at -32 dB, 66% at -33, 34% at -34 |
+| Slow fading, 0.2 Hz | 99% at -26 dB, 93% at -28, 49% at -30 |
+| Fast fading, 1 Hz | 99% at -23 dB, 91% at -25, 54% at -27 |
 
-## Time
+And in a full band, with signals from -30 to 0 dB, from the weakest fifth to the strongest:
 
-Two minutes of audio with a few signals take half a second on an 18-core Mac, or about 2 seconds of work for a single core.
-The 40 m recording with 12 stations took 0.8 seconds, or 5 seconds for a single core. With 30 to 60 stations it is one to two seconds.
+| Signals | Decoded |
+|---|---|
+| 30, steady | 86%, 97%, 100%, 100%, 100% |
+| 30, slight fading, 0.1 Hz | 69%, 96%, 99%, 99%, 100% |
+| 60, steady | 41%, 77%, 97%, 100%, 100% |
 
-The programs in `examples` repeat the simulated tests: `sensitivity`, `crowd`, `calibrate` and `changed`. `make_set` writes recordings for trying other decoders.
+In the comparison `wspr-modem` gave one wrong message, `000AAA AG96 0`, made of what was left of a strong station in a band with 60 of them. It now refuses that callsign, and the same recordings
+give no wrong message any more. All other tests here gave none, and neither did a hundred recordings of pure noise. `wsprd` gave two wrong messages in the comparison.
+
+## Speed
+
+Two minutes of audio with a few signals take about half a second on an 18-core Mac, or 2 seconds of work for a single core. A busy 40 meter recording takes a little over a second.
+
+## Do it yourself
+
+The simulated tests are in `examples`: `sensitivity`, `crowd`, `calibrate` and `changed`. `make_set` writes recordings for trying other decoders.

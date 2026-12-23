@@ -4,13 +4,13 @@ use wspr::{decode::*, protocol::Message, simulate::*};
 #[test]
 fn weak_loud_early_late_and_drifting() {
     let mut r = Random::new(1);
-    let list = [("K1ABC FN42 37", -28.0, 1410.0, -1.0, 0.0), ("PJ4/K1ABC 37", -27.0, 1450.0, 3.0, 2.0), ("<PJ4/K1ABC> FK52UD 37", -20.0, 1500.0, 0.0, -3.0), ("G4JNT IO90 23", 5.0, 1550.0, 0.5, 0.0), ("9A1A JN75 0", -15.0, 1556.0, 0.5, 0.0)];
+    let list = [("K1ABC FN42 37", -28.0, 1410.0, -1.0, 0.0), ("PJ4/K1ABC 37", -27.0, 1450.0, 3.0, 2.0), ("<PJ4/K1ABC> FK52UD 37", -20.0, 1500.0, 0.0, -3.0), ("G4JNT IO90 23", 5.0, 1550.0, 0.5, 0.0), ("9A1A JN75 0", -15.0, 1556.0, 0.5, 0.0), ("W1AW FN31 40", -24.0, 1590.0, 7.8, 0.0)];
     let s: Vec<Signal> = list.iter().map(|l| Signal { bits: Message::parse(l.0).unwrap().pack().unwrap(), snr_db: l.1, freq_hz: l.2, dt: l.3, drift_hz_min: l.4, spread_hz: 0.0 }).collect();
     let got = decode(&audio(&s, &mut r), &Config::default(), &Heard::default());
     assert_eq!(got.len(), s.len(), "{got:?}");
     for s in &s {
         let g = got.iter().find(|g| g.bits == s.bits).unwrap();
-        assert!((g.dt as f64 - s.dt).abs() < 0.1 && (g.freq_hz as f64 - s.freq_hz).abs() < 0.2 && (g.drift_hz_min as f64 - s.drift_hz_min).abs() < 0.3 && (g.snr_db as f64 - s.snr_db).abs() < 2.5, "{g:?}");
+        assert!((g.dt as f64 - s.dt).abs() < 0.1 && (g.freq_hz as f64 - s.freq_hz).abs() < 0.2 && (g.drift_hz_min as f64 - s.drift_hz_min).abs() < 0.3 && (g.snr_db as f64 - s.snr_db).abs() < 1.0, "{g:?}");
     }
 }
 

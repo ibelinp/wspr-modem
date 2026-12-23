@@ -1,81 +1,69 @@
-![wspr-modem, an open WSPR decoder and encoder: a waterfall of 30 WSPR stations sharing 200 Hz, as received on the bench](docs/banner.png)
+![wspr-modem, over a waterfall of WSPR signals](docs/banner.png)
 
-**A WSPR receiver and transmitter you can build into anything.** `wspr-modem` turns two minutes of receiver audio into a list of stations, and turns your
-callsign into the tones to transmit. One small program with a library inside, written in Rust, under the MIT license.
+# wspr-modem
 
-- **Weak signals.** Decodes 96% of steady signals at -30 dB, and 84% at -31 dB.
-- **Drifting transmitters.** Follows an even drift of up to 4 Hz a minute, as from a simple crystal oscillator.
-- **Crowded bands.** Takes out each station it decodes and looks for weaker ones underneath, even on the same frequency.
-- **Fading paths.** Has separate ways of listening for steady, slowly fading and fast fading signals.
-- **Transmit.** Gives you the 162 tones, ready for a Si5351 or any clock chip.
-- **Quick.** Under a second for two minutes of a busy band on an 18-core Mac.
+This is a WSPR decoder and encoder written in Rust. Give it two minutes of audio from your receiver and it lists the stations it heard. Give it your
+callsign, locator and power and it gives you the tones to transmit.
 
-## Results
+You can run it as a program or build it into your own project. It has an MIT license, so use it however you like.
 
-![Share of messages decoded against signal level, for wspr-modem and wsprd, on steady, drifting and fast fading signals](docs/results.png)
+## How well does it hear?
 
-200 simulated signals for each point, the same recordings for both. `wsprd` is the decoder in WSJT-X 2.7.0, at its normal settings. The fast fading signals drift as well.
-`wspr-modem` gave no wrong message in these 5,200 signals, `wsprd` gave 3.
+We put an Icom IC-7300MK2 on 40 meters for half an hour one evening and gave the same recordings to `wspr-modem` and to `wsprd`, the decoder inside WSJT-X.
+`wspr-modem` decoded 144 messages and `wsprd` decoded 128. We did the same on 20 meters, where the band was closing, and got 40 and 38.
 
-- On **drifting** signals `wspr-modem` hears about 1.5 dB deeper. At -31 dB it decodes 85%, `wsprd` 20%.
-- On **steady** signals it is about half a dB deeper.
-- On **fast fading** the two are about even.
+This is what two minutes of that 40 meter recording look like, with the stations it found:
 
-### Off the air
+![Two minutes of 40 meters with the callsigns of the decoded stations next to their signals](docs/off-air.png)
 
-![Two minutes of the 40 m WSPR band with the callsigns of the 12 stations decoded](docs/off-air.png)
+Look at the bright line near 1500 Hz. That is three stations sending on top of each other, and it decoded all three.
 
-One evening in December 2026 with an Icom IC-7300MK2, half an hour on each band:
+On the air you never know who was really there, so we also made test signals where we do know. The charts show how many messages each decoder
+got as the signals get weaker, from right to left:
 
-| Messages decoded | wspr-modem | wsprd |
-|---|---|---|
-| 40 m, busy | **142** | 128 |
-| 20 m, nearly closed | 39 | 38 |
+![Messages decoded at each signal level by wspr-modem and wsprd, for steady, drifting and fading signals](docs/results.png)
 
-On 40 m `wspr-modem` found 18 messages that `wsprd` missed, and `wsprd` found 4 that `wspr-modem` missed. Off the air nobody has the true list. Half of
-the 18 were heard again in other recordings, the rest only once.
+The biggest difference is with transmitters that drift, which many small beacons do. There it hears signals about 1.5 dB weaker than `wsprd` can.
+With steady signals it is about half a dB, and with fast fading the two do equally well.
 
-In the picture, three stations are on top of each other at 1502 Hz. All three are decoded.
+Last, we sent 620 made-up stations from a signal generator into an Icom IC-R8600 over a cable. `wspr-modem` got 573 of them and `wsprd` got 418.
 
-### By cable
+All the numbers are in [results](docs/results.md), and you can read [how the decoder works](docs/how-it-works.md).
 
-A signal generator sent 620 stations at once into an Icom IC-R8600, with noise, drift and fading. Here the true list is known.
+## Try it
 
-| | wspr-modem | wsprd |
-|---|---|---|
-| Stations decoded, of 620 | **569** | 418 |
-| Wrong messages | 0 | 1 |
-
-The picture at the top is from that recording. It shows the best of its ten crowded channels, with all 30 stations decoded. Over all ten it was 93%.
-
-[All results](docs/results.md)
-
-## Get started
-
-You need [Rust](https://rustup.rs).
+Install [Rust](https://rustup.rs), download this repository and run
 
     cargo build --release
 
-The program is then in `target/release`.
+You will find the program in `target/release`.
 
-### Receive
+### Receiving
 
-    wspr-modem recording.wav                 two minutes, starting at an even minute
-    some-audio-source | wspr-modem -         live: 12000 Hz, 16 bits, mono
+Tune your radio to a WSPR frequency in USB, for example 14.0956 MHz, and record two minutes starting at an even minute. Save it as a WAV file with 12000 samples a second. Then
 
-It prints a line for each station:
+    wspr-modem recording.wav
+
+prints a line for each station:
 
     recording.wav   -25   0.3  1480.0  0.0  <PJ4/K1ABC> FK52UD 37
 
-That is the file or time, signal to noise in dB, seconds late, audio frequency in Hz, drift in Hz a minute, and the message. `--json` gives the same for
-other programs, with the Doppler spread of the path. Prefixes, suffixes and 6-character locators all work.
+From left to right you see the file, the signal to noise ratio in dB, how many seconds late the station started, its audio frequency, its drift in Hz per minute, and the message.
 
-Stations repeat the same message for hours, so a message heard in the last 24 hours needs less evidence to be believed again. That gains
-about 1.5 dB. Use `--no-memory` if every reception has to stand on its own. All results on this page were made with `--no-memory`.
+It can also listen all the time. Send it audio as 16 bit mono at 12000 samples a second and it decodes every two minutes, using your computer's clock:
 
-### Transmit
+    some-audio-source | wspr-modem -
+
+Add `--json` if another program is going to read the output.
+
+Most stations send the same message for hours, so the program remembers what it heard in the last 24 hours. That lets it pick up a known station when it is about 1.5 dB weaker. If you want every
+message decoded from scratch, add `--no-memory`. That is how we made all the results on this page.
+
+### Transmitting
 
     wspr-modem --tones "K1ABC FN42 37"
+
+gives you the 162 tones of the message:
 
     3 3 0 0 2 0 0 0 1 0 2 0 1 3 1 2 2 2 1 0 0 3 2 3 1 3 3
     2 2 0 2 0 0 0 3 2 0 1 2 3 2 2 0 0 2 2 3 2 1 1 0 2 3 3
@@ -84,12 +72,12 @@ about 1.5 dB. Use `--no-memory` if every reception has to stand on its own. All 
     0 2 1 1 1 2 3 3 0 2 3 1 2 1 2 2 2 1 3 3 2 0 0 0 0 1 0
     3 2 0 1 3 2 2 2 2 2 0 2 3 3 2 3 2 3 3 2 0 0 3 1 2 2 2
 
-Send these one after the other, starting one second after an even minute. Each number is one tone:
+Start one second after an even minute and send each tone for 0.6827 seconds. Tone 0 is your base frequency, and each step up is 1.4648 Hz higher.
+The whole message takes 110.6 seconds. A small clock chip like the Si5351 followed by a low-pass filter can do this.
 
-- **Frequency:** your base frequency + number x 1.4648 Hz
-- **Length of a tone:** 0.6827 seconds, so all 162 take 110.6 seconds
+If you have an SSB radio, you can make a WAV file and play it into the radio:
 
-A clock chip and a low-pass filter are enough, no mixer or linear amplifier. With an SSB radio, `wspr-modem --send out.wav "K1ABC FN42 37"` makes the audio instead.
+    wspr-modem --send out.wav "K1ABC FN42 37"
 
 ### In your own program
 
@@ -100,13 +88,18 @@ use wspr::decode::{decode, Config, Heard};
 let spots = decode(&audio, &Config::default(), &Heard::default());
 ```
 
-## Why another one
+## What changed lately
 
-Nearly every WSPR decoder is the original by Joe Taylor K1JT and Steve Franke K9AN, or built from its code. It is a fine decoder, and its license is the GPL.
-This one was written from published descriptions of the signal, without using GPL source code, so it also fits where the GPL does not. It takes a different way to the same goal:
-[how the decoder works](docs/how-it-works.md).
+Listening to real signals showed us a few things that our test signals had missed.
 
-## Where the facts come from
+- Stations on the same frequency that start at the same moment are now decoded one by one.
+- Stations with a clock that is off are found up to 8 seconds late. Before, the limit was 5.
+- When a strong signal makes the receiver turn its gain down, the decoder follows. This gives more decodes on busy bands.
+- Signal reports are now right for strong and fading signals too. They used to read 1 to 3 dB low.
+
+## Thanks
+
+Joe Taylor K1JT invented WSPR, and he and Steve Franke K9AN wrote the decoder that everyone uses. This one is new code, written from public descriptions of the signal:
 
 - [The WSPR Coding Process](http://www.g4jnt.com/WSPR_Coding_Process.pdf) by Andy Talbot G4JNT: packing, error correction, interleaving, sync pattern
 - [WSPR 2.0 User's Guide](https://zaarc.org/WSPR_2.0_User.pdf) by Joe Taylor K1JT, appendix B: the signal, the kinds of messages, and a worked example that is one of the tests here
@@ -114,15 +107,6 @@ This one was written from published descriptions of the signal, without using GP
 - The hash is `lookup3` by Bob Jenkins, in the public domain
 - Test messages from [WsprSharp](https://github.com/swharden/WsprSharp) by Scott Harden and [wspr](https://github.com/jhlywa/wspr) by Jeff Hlywa, both MIT
 
-No GPL source code was used. The number ranges for prefixes and suffixes are not in these documents and follow general knowledge of the protocol.
-They were checked the other way round: `wsprd` from WSJT-X reads the signals made here correctly, with prefixes, suffixes and hashed callsigns.
+## What is next
 
-## Next
-
-- More recordings off the air, on other bands and at other places
-- Reports to WSPRnet
-- Drift that curves, as when an oscillator warms up
-
-## License
-
-MIT, see [LICENSE](LICENSE).
+More recordings from other bands and places, reports to WSPRnet, and transmitters whose drift changes along the way. If you try it, tell us what you hear.
