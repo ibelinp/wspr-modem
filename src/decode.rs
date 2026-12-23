@@ -289,11 +289,27 @@ const WAYS: [(f32, usize); 6] = [(0.0, 2), (0.0, 6), (0.2, 6), (0.5, 4), (1.2, 3
 /// Picking the best of several tries flatters a wrong message by about this much (examples/calibrate.rs shows it).
 const TRIES: f32 = 2.5;
 
-fn try_place(w: &Window, mut p: Place, cfg: &Config, known: &[Known], ways: &[Way], at: &[usize; SYMBOLS]) -> Option<Found> {
+/// Mean power in the two tones of each symbol that sync says are empty. Noise alone gives 1, more means neighbors on the same frequency.
+fn empty(t: &Table) -> f32 { t.iter().enumerate().map(|(k, r)| r[1 - sync(k)].norm_sqr() + r[3 - sync(k)].norm_sqr()).sum::<f32>() / (2 * SYMBOLS) as f32 }
+
+/// Extra evidence asked for in a crowd, in bits, because so many more places are tried there.
+const CROWD: f32 = 3.0;
+
+fn try_place(w: &Window, p: Place, cfg: &Config, known: &[Known], ways: &[Way], at: &[usize; SYMBOLS]) -> Option<Found> {
+    let found = try_from(w, p, cfg, known, ways, at, false);
+    if found.is_some() || empty(&w.table(p)) < 1.6 { return found }
+    // Stations with good clocks start together, so their sync patterns line up. If they are on the same frequency as well, the sync bits
+    // lead to a place somewhere between them. Then only trying shows where each one is.
+    let cfg = Config { sure: cfg.sure + CROWD, ..cfg.clone() };
+    let near = (-2..=2).flat_map(|s| (-2..=2).map(move |f| Place { start: p.start + 24.0 * s as f32, freq: p.freq + 0.3 * f as f32, ..p }));
+    near.filter_map(|p| try_from(w, p, &cfg, known, ways, at, true)).max_by(|a, b| a.odds.total_cmp(&b.odds))
+}
+
+fn try_from(w: &Window, mut p: Place, cfg: &Config, known: &[Known], ways: &[Way], at: &[usize; SYMBOLS], crowd: bool) -> Option<Found> {
     // start time, then frequency and drift, first roughly and then with the phase of several symbols together
     let a = 1.2;
     let best = |list: &mut dyn Iterator<Item = (f32, Place, Option<Table>)>| list.max_by(|a, b| a.0.total_cmp(&b.0)).unwrap();
-    for (span, step, n) in [(32, 16, 1), (12, 6, 2)] {
+    for (span, step, n) in [(32, 16, 1), (12, 6, 2)].into_iter().skip(crowd as usize) {
         p = best(&mut (-span..=span).step_by(step).map(|d| { let q = Place { start: p.start + d as f32, ..p }; (fit(&w.table(q), a, n), q, None) })).1;
         let t = w.table(p);
         let (reach, by, slope) = if n == 1 { (0.36, 0.06, 0.012) } else { (0.08, 0.02, 0.004) };
